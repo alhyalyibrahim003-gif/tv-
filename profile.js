@@ -564,7 +564,8 @@ onlineRef.on("value", function(snapshot) {
         for (const key in users) {
             if (key === myPeerId) continue;
             const u = users[key];
-            const isOnline = u.lastSeen && (now - u.lastSeen < 30000);
+            // زيادة المهلة إلى 60 ثانية
+            const isOnline = u.lastSeen && (now - u.lastSeen < 60000);
             if (!isOnline) continue;
             totalOnline++;
             const otherCountry = u.country ? u.country.trim().toLowerCase() : '';
@@ -630,6 +631,7 @@ function changeCaller() {
     startRandomMatch();
 }
 
+// ========== دالة المطابقة العشوائية المحسنة ==========
 function startRandomMatch() {
     if (!localStream) {
         alert(currentLang === 'ar' ? "الكاميرا لم تبدأ بعد" : "Camera not ready");
@@ -637,20 +639,34 @@ function startRandomMatch() {
     }
 
     const now = Date.now();
-    let availablePeers = [];
+    let sameCountryPeers = [];
+    let otherPeers = [];
+
     for (const [peerId, userData] of Object.entries(onlineUsersData)) {
         if (peerId === myPeerId) continue;
-        const isOnline = userData.lastSeen && (now - userData.lastSeen < 30000);
+
+        const isOnline = userData.lastSeen && (now - userData.lastSeen < 60000);
         if (!isOnline) continue;
-        
+
         const otherCountry = userData.country ? userData.country.trim().toLowerCase() : '';
-        if (userCountry !== 'غير محدد' && otherCountry !== userCountry) {
-            continue;
+        if (userCountry !== 'غير محدد' && otherCountry === userCountry) {
+            sameCountryPeers.push(peerId);
+        } else {
+            otherPeers.push(peerId);
         }
-        availablePeers.push(peerId);
+    }
+
+    let availablePeers = [];
+    if (sameCountryPeers.length > 0) {
+        availablePeers = sameCountryPeers;
+        console.log(`✅ ${availablePeers.length} مستخدم من نفس البلد متاح`);
+    } else if (otherPeers.length > 0) {
+        availablePeers = otherPeers;
+        console.log(`⚠️ لا يوجد مستخدمين من نفس البلد، سيتم الاتصال مع ${availablePeers.length} مستخدم من بلد آخر`);
     }
 
     if (availablePeers.length === 0) {
+        console.warn("❌ لا يوجد أي متصلين نشطين");
         ensureNoUsersDialog();
         if (noUsersMsg) {
             noUsersMsg.innerText = currentLang === 'ar' 
@@ -663,7 +679,12 @@ function startRandomMatch() {
 
     const randomIndex = Math.floor(Math.random() * availablePeers.length);
     const randomPeerId = availablePeers[randomIndex];
-    
+    console.log(`🎲 اختيار المستخدم: ${randomPeerId}`);
+
+    if (currentCall) {
+        endCallOnly();
+    }
+
     toggleCall(randomPeerId);
 }
 
@@ -827,20 +848,16 @@ if (emojiBtn) {
     });
 }
 
-// ⬇️ هذا هو التعديل الجديد على وظيفة الإيموجي ⬇️
+// وظيفة الإيموجي
 emojis.forEach(function(emo) {
     emo.addEventListener("click", function() {
         if (chatInput) {
-            // إضافة الإيموجي إلى حقل النص (حتى لو كان هناك نص مكتوب قبله)
             chatInput.value += emo.innerText; 
-            // إخفاء قائمة الإيموجي بعد الاختيار
             if (emojiPicker) emojiPicker.classList.add("hidden");
-            // الضغط على زر الإرسال برمجياً لإرسال الرسالة فوراً!
             if (sendBtn) sendBtn.click(); 
         }
     });
 });
-// ⬆️ نهاية التعديل ⬆️
 
 if (logoutBtn) {
     logoutBtn.addEventListener("click", function() {
@@ -947,7 +964,6 @@ async function loadSheetData() {
     }
 }
 
-// التعديل الجديد لإصلاح التفاف النص في جدول لوحة المطور
 function renderSheetTable(rows) {
     if (!rows || rows.length === 0) {
         sheetDataContainer.innerHTML = '<p style="text-align:center;">' + (currentLang === 'ar' ? 'لا توجد بيانات.' : 'No data.') + '</p>';
@@ -968,27 +984,27 @@ function renderSheetTable(rows) {
     html += '<table class="dev-table" style="width: 100%; border-collapse: collapse; font-size: 14px;">';
 
     html += '<thead>';
-    html += '<tr>';
+    html += '裏';
     for (let i = 0; i < rows[0].length; i++) {
         const colTitle = rows[0][i] !== null && rows[0][i] !== undefined ? String(rows[0][i]) : `عمود ${i+1}`;
         html += `<th style="padding: 12px 10px; background: var(--card-bg); border: 1px solid var(--border-color); position: sticky; top: 0; white-space: nowrap;">${escapeHtml(colTitle)}</th>`;
     }
     html += `<th style="padding: 12px 10px; background: var(--card-bg); border: 1px solid var(--border-color); position: sticky; top: 0; white-space: nowrap;">${currentLang === 'ar' ? 'إجراءات' : 'Actions'}</th>`;
-    html += '</tr>';
+    html += '裏';
     html += '</thead>';
 
     html += '<tbody>';
     for (let r = 1; r < rows.length; r++) {
-        html += '<tr>';
+        html += '裏';
         for (let c = 0; c < rows[r].length; c++) {
             const cellValue = rows[r][c] !== null && rows[r][c] !== undefined ? String(rows[r][c]) : '';
-            html += `<td style="padding: 6px 8px; border: 1px solid var(--border-color);"><input type="text" data-row="${r}" data-col="${c}" value="${escapeHtml(cellValue)}" style="min-width: 120px; width: 100%; background: var(--input-bg); color: var(--text-primary); border: none; padding: 8px; box-sizing: border-box; outline: none; border-radius: 4px;"></td>`;
+            html += `<td style="padding: 6px 8px; border: 1px solid var(--border-color);"><input type="text" data-row="${r}" data-col="${c}" value="${escapeHtml(cellValue)}" style="min-width: 120px; width: 100%; background: var(--input-bg); color: var(--text-primary); border: none; padding: 8px; box-sizing: border-box; outline: none; border-radius: 4px;">`;
         }
-        html += `<td style="padding: 6px 8px; border: 1px solid var(--border-color); text-align: center; white-space: nowrap;"><button class="save-row-btn" data-row="${r}" style="background: var(--button-primary); border: none; border-radius: 20px; padding: 6px 12px; color: white; cursor: pointer; font-weight: bold;">${currentLang === 'ar' ? '💾 حفظ' : '💾 Save'}</button></td>`;
-        html += '</tr>';
+        html += `<td style="padding: 6px 8px; border: 1px solid var(--border-color); text-align: center; white-space: nowrap;"><button class="save-row-btn" data-row="${r}" style="background: var(--button-primary); border: none; border-radius: 20px; padding: 6px 12px; color: white; cursor: pointer; font-weight: bold;">${currentLang === 'ar' ? '💾 حفظ' : '💾 Save'}</button>`;
+        html += '裏';
     }
     html += '</tbody>';
-    html += '</table>';
+    html += '誰';
     html += '</div>';
     html += `<div style="margin-top: 20px; text-align: center;"><button id="addRowBtn" class="control-item" style="background: var(--button-primary); color: white; padding: 10px 20px; border-radius: 20px; border: none; cursor: pointer;">${currentLang === 'ar' ? '➕ إضافة صف جديد' : '➕ Add New Row'}</button></div>`;
     
