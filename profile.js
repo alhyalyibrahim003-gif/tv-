@@ -338,7 +338,6 @@ if (flipBtn) {
     });
 }
 
-// التعديل الجديد الخاص بزر المايك (كتم الصوت)
 if (muteBtn) {
     muteBtn.addEventListener("click", function() {
         if (!localStream) return;
@@ -347,7 +346,6 @@ if (muteBtn) {
             isMuted = !isMuted;
             audioTrack.enabled = !isMuted; 
             if (isMuted) {
-                // إذا كنت تستخدم FontAwesome للأيقونات
                 muteBtn.innerHTML = '<i class="fas fa-microphone-slash"></i>';
                 muteBtn.classList.add("muted");
             } else {
@@ -564,7 +562,6 @@ onlineRef.on("value", function(snapshot) {
         for (const key in users) {
             if (key === myPeerId) continue;
             const u = users[key];
-            // زيادة المهلة إلى 60 ثانية
             const isOnline = u.lastSeen && (now - u.lastSeen < 60000);
             if (!isOnline) continue;
             totalOnline++;
@@ -631,11 +628,18 @@ function changeCaller() {
     startRandomMatch();
 }
 
-// ========== دالة المطابقة العشوائية المحسنة ==========
+// ========== دالة المطابقة العشوائية مع فلتر البلد الفعّال ==========
 function startRandomMatch() {
     if (!localStream) {
         alert(currentLang === 'ar' ? "الكاميرا لم تبدأ بعد" : "Camera not ready");
         return;
+    }
+
+    // قراءة البلد المختار من الفلتر
+    const filterSelect = document.getElementById('countryFilter');
+    let selectedCountry = filterSelect ? filterSelect.value : 'all';
+    if (selectedCountry === 'all') {
+        selectedCountry = null; // يعني بدون فلتر
     }
 
     const now = Date.now();
@@ -649,29 +653,49 @@ function startRandomMatch() {
         if (!isOnline) continue;
 
         const otherCountry = userData.country ? userData.country.trim().toLowerCase() : '';
-        if (userCountry !== 'غير محدد' && otherCountry === userCountry) {
-            sameCountryPeers.push(peerId);
+
+        if (selectedCountry) {
+            // إذا كان هناك فلتر محدد، نأخذ فقط من ذلك البلد
+            if (otherCountry === selectedCountry) {
+                sameCountryPeers.push(peerId);
+            }
+            // لا نضيف إلى otherPeers لأننا لا نريد الانتقال لبلد آخر
         } else {
-            otherPeers.push(peerId);
+            // بدون فلتر: نعطي أولوية لنفس بلد المستخدم
+            if (userCountry !== 'غير محدد' && otherCountry === userCountry) {
+                sameCountryPeers.push(peerId);
+            } else {
+                otherPeers.push(peerId);
+            }
         }
     }
 
     let availablePeers = [];
-    if (sameCountryPeers.length > 0) {
+    if (selectedCountry) {
+        // إذا كان هناك فلتر محدد
         availablePeers = sameCountryPeers;
-        console.log(`✅ ${availablePeers.length} مستخدم من نفس البلد متاح`);
-    } else if (otherPeers.length > 0) {
-        availablePeers = otherPeers;
-        console.log(`⚠️ لا يوجد مستخدمين من نفس البلد، سيتم الاتصال مع ${availablePeers.length} مستخدم من بلد آخر`);
+        if (availablePeers.length > 0) {
+            console.log(`✅ ${availablePeers.length} مستخدم من البلد المختار (${selectedCountry}) متاح`);
+        }
+    } else {
+        // بدون فلتر: أولوية نفس البلد ثم أي بلد
+        if (sameCountryPeers.length > 0) {
+            availablePeers = sameCountryPeers;
+            console.log(`✅ ${availablePeers.length} مستخدم من نفس بلدك متاح`);
+        } else if (otherPeers.length > 0) {
+            availablePeers = otherPeers;
+            console.log(`⚠️ لا يوجد مستخدمين من نفس بلدك، سيتم الاتصال مع ${availablePeers.length} مستخدم من بلد آخر`);
+        }
     }
 
     if (availablePeers.length === 0) {
-        console.warn("❌ لا يوجد أي متصلين نشطين");
+        console.warn("❌ لا يوجد أي متصلين نشيطين للبلد المختار");
         ensureNoUsersDialog();
         if (noUsersMsg) {
+            const countryName = selectedCountry ? selectedCountry : (currentLang === 'ar' ? 'بلدك' : 'your country');
             noUsersMsg.innerText = currentLang === 'ar' 
-                ? "لا يوجد متصلون من نفس بلدك حالياً. حاول مرة أخرى لاحقاً." 
-                : "No online users from your country. Please try again later.";
+                ? `لا يوجد متصلون من ${countryName === 'بلدك' ? 'بلدك' : 'البلد المختار'} حالياً. حاول مرة أخرى لاحقاً.` 
+                : `No online users from ${countryName === 'your country' ? 'your country' : 'the selected country'} currently. Please try again later.`;
         }
         noUsersDialog.classList.remove('hidden');
         return;
@@ -848,7 +872,6 @@ if (emojiBtn) {
     });
 }
 
-// وظيفة الإيموجي
 emojis.forEach(function(emo) {
     emo.addEventListener("click", function() {
         if (chatInput) {
